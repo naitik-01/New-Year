@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>For You ❤️</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom Font Settings */
+        .font-hand { font-family: 'Pacifico', cursive; }
+        .font-body { font-family: 'Quicksand', sans-serif; }
+
+        /* Background Animation */
+        .bg-gradient-anim {
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Floating Hearts Background */
+        .hearts-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+        
+        .heart-float {
+            position: absolute;
+            bottom: -100px;
+            animation: floatUp linear infinite;
+            opacity: 0.6;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) rotate(0deg); opacity: 0.6; }
+            100% { transform: translateY(-120vh) rotate(360deg); opacity: 0; }
+        }
+
+        /* Transparent Card (White part removed) */
+        .glass-card {
+            background: transparent;
+            box-shadow: none;
+            border: none;
+        }
+
+        /* Enhanced Text Shadows for readability */
+        .text-glow {
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        .text-outline {
+            text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+        }
+
+        /* Animations */
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-pop { animation: fadeInScale 0.5s ease-out forwards; }
+
+        /* Meme Text */
+        .meme-text-top {
+            font-family: 'Impact', sans-serif;
+            text-transform: uppercase;
+            color: white;
+            letter-spacing: 2px;
+            text-shadow: 3px 3px 0 #000;
+        }
+
+        /* Cursor for typewriter effect */
+        .typing-cursor::after {
+            content: '|';
+            animation: blink 1s step-end infinite;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* Fireworks Canvas */
+        #fireworks-canvas {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 1; display: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-anim flex items-center justify-center p-4 font-body overflow-hidden">
+
+    <canvas id="fireworks-canvas"></canvas>
+    
+    <!-- Floating Hearts Container -->
+    <div class="hearts-bg" id="hearts-container"></div>
+
+    <div id="app-container" class="w-full max-w-md relative z-10">
+        <!-- Progress Dots -->
+        <div class="flex justify-center space-x-3 mb-12" id="progress-container"></div>
+
+        <!-- Main Card Area -->
+        <div class="glass-card rounded-3xl p-4 md:p-6 text-center relative min-h-[500px] flex flex-col justify-center items-center transition-all duration-300">
+            <div id="slide-content" class="w-full">
+                <!-- Content injected via JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Configuration ---
+        const slides = [
+            {
+                type: 'intro',
+                icon: 'ph-envelope-heart',
+                title: "Hey Beautiful,",
+                textLines: [
+                    "I made something special...",
+                    "Just for you to start the year right.",
+                    "Will you accept my invite?"
+                ],
+                yesBtn: "Yes, I will! ❤️",
+                noBtn: "No, I won't"
+            },
+            {
+                type: 'meme',
+                color: 'bg-pink-500',
+                top: "Me trying to find",
+                bottom: "flaws in you...",
+                icon: 'ph-magnifying-glass',
+                overlay: "Error 404: Flaws Not Found",
+                btn: "Aww, really? Next!"
+            },
+            {
+                type: 'meme',
+                color: 'bg-purple-500',
+                top: "My heart rate",
+                bottom: "When you smile",
+                icon: 'ph-chart-line-up',
+                overlay: "It goes 📈📈📈",
+                btn: "You're cheesy! Next"
+            },
+            {
+                type: 'meme',
+                color: 'bg-indigo-500',
+                top: "Are you a",
+                bottom: "Parking Ticket?",
+                icon: 'ph-ticket',
+                overlay: "Cause you've got FINE written all over you 😉",
+                btn: "Hahaha, okay last one!"
+            },
+            {
+                type: 'final',
+                title: "Happy New Year!",
+                messageLines: [
+                    "To the most beautiful,",
+                    "elegant, and wonderful person.",
+                    "Wishing you a year as lovely",
+                    "and amazing as you are. ✨"
+                ],
+                signature: "-Naitik",
+                btn: "Watch Again 🎆"
+            }
+        ];
+
+        let currentSlide = 0;
+        const contentDiv = document.getElementById('slide-content');
+        const progressContainer = document.getElementById('progress-container');
+        const canvas = document.getElementById('fireworks-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // --- Initialization ---
+        function init() {
+            createFloatingHearts();
+            renderProgress();
+            renderSlide(0);
+            
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+        }
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        // --- Background Effects ---
+        function createFloatingHearts() {
+            const container = document.getElementById('hearts-container');
+            const colors = ['#ff6b6b', '#f06292', '#ba68c8', '#ffffff'];
+            
+            for(let i=0; i<15; i++) {
+                const heart = document.createElement('i');
+                heart.className = 'ph-fill ph-heart heart-float text-4xl absolute';
+                heart.style.left = Math.random() * 100 + '%';
+                heart.style.color = colors[Math.floor(Math.random() * colors.length)];
+                heart.style.animationDuration = (Math.random() * 5 + 5) + 's';
+                heart.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(heart);
+            }
+        }
+
+        // --- Typewriter Utility ---
+        async function typeText(elementId, text, speed = 40) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+            
+            // element.classList.add('typing-cursor');
+            
+            for (let i = 0; i < text.length; i++) {
+                element.innerHTML += text.charAt(i);
+                await new Promise(resolve => setTimeout(resolve, speed));
+            }
+            
+            // element.classList.remove('typing-cursor');
+        }
+
+        async function typeLines(containerId, lines, speed = 40) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = ''; // Clear initial
+
+            for (const line of lines) {
+                const p = document.createElement('p');
+                // Styling for lines
+                p.className = "mb-2 text-white text-xl font-medium drop-shadow-md"; 
+                container.appendChild(p);
+                
+                for (let i = 0; i < line.length; i++) {
+                    p.innerHTML += line.charAt(i);
+                    await new Promise(resolve => setTimeout(resolve, speed));
+                }
+                // Small pause between lines
+                await new Promise(resolve => setTimeout(resolve, 300));
+            }
+        }
+
+        // --- Rendering Logic ---
+        function renderProgress() {
+            progressContainer.innerHTML = '';
+            slides.forEach((_, i) => {
+                const dot = document.createElement('div');
+                dot.className = `h-2 rounded-full transition-all duration-300 shadow-lg ${i === currentSlide ? 'w-8 bg-white' : 'w-2 bg-white/40'}`;
+                progressContainer.appendChild(dot);
+            });
+        }
+
+        async function renderSlide(index) {
+            const data = slides[index];
+            
+            // Reset animation by rebuilding the container
+            contentDiv.classList.remove('animate-pop');
+            void contentDiv.offsetWidth; 
+            contentDiv.classList.add('animate-pop');
+
+            if (data.type === 'intro') {
+                contentDiv.innerHTML = `
+                    <div class="mb-8 relative inline-block">
+                        <div class="absolute inset-0 bg-white rounded-full blur-2xl opacity-30 animate-pulse"></div>
+                        <i class="ph ${data.icon} text-8xl text-white relative z-10 drop-shadow-[0_4px_4px_rgba(0,0,0,0.3)]"></i>
+                    </div>
+                    <h1 class="font-hand text-5xl md:text-6xl text-white mb-6 text-glow tracking-wide">${data.title}</h1>
+                    
+                    <div id="intro-text-area" class="min-h-[120px] mb-8"></div>
+                    
+                    <div id="intro-buttons" class="flex flex-col gap-4 w-full px-4 opacity-0 transition-opacity duration-1000">
+                        <button onclick="nextSlide()" class="w-full bg-white text-pink-600 hover:bg-pink-50 font-bold py-4 px-6 rounded-xl transition-all shadow-lg transform active:scale-95 text-xl">
+                            ${data.yesBtn}
+                        </button>
+                        <button id="no-btn" class="w-full bg-transparent border-2 border-white/70 text-white font-bold py-4 px-6 rounded-xl transition-all hover:bg-white/10 text-xl backdrop-blur-sm">
+                            ${data.noBtn}
+                        </button>
+                    </div>
+                `;
+                
+                // Run typewriter
+                await typeLines('intro-text-area', data.textLines);
+                // Show buttons
+                document.getElementById('intro-buttons').classList.remove('opacity-0');
+                setupPrankButton();
+
+            } else if (data.type === 'meme') {
+                contentDiv.innerHTML = `
+                    <div class="w-full aspect-square ${data.color} rounded-3xl mb-8 relative overflow-hidden flex flex-col items-center justify-center shadow-2xl border-4 border-white/20 group">
+                        <!-- Pattern -->
+                        <div class="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white to-transparent"></div>
+                        
+                        <p class="meme-text-top text-3xl md:text-4xl absolute top-6 z-10 w-full px-4 leading-none text-outline drop-shadow-xl">${data.top}</p>
+                        
+                        <i class="ph ${data.icon} text-9xl text-white drop-shadow-2xl transform group-hover:scale-110 transition-transform duration-500"></i>
+                        
+                        <!-- Overlay Text -->
+                        <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-black/60 text-white px-4 py-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap backdrop-blur-md border border-white/20">
+                            ${data.overlay}
+                        </div>
+
+                        <p class="meme-text-top text-3xl md:text-4xl absolute bottom-6 z-10 w-full px-4 leading-none text-outline drop-shadow-xl">${data.bottom}</p>
+                    </div>
+                    <button onclick="nextSlide()" class="w-full bg-white/20 hover:bg-white/30 border border-white/40 backdrop-blur-md text-white font-bold py-4 px-6 rounded-xl transition-all shadow-lg text-lg">
+                        ${data.btn}
+                    </button>
+                `;
+            } else if (data.type === 'final') {
+                startFireworks();
+                contentDiv.innerHTML = `
+                    <div class="py-4 relative z-20">
+                        <i class="ph-fill ph-sparkle text-6xl text-yellow-300 mb-6 animate-bounce inline-block drop-shadow-lg"></i>
+                        <h1 class="font-hand text-5xl md:text-6xl text-white mb-6 py-2 leading-tight text-glow">
+                            ${data.title}
+                        </h1>
+                        
+                        <div id="final-msg-area" class="p-4 mb-6 min-h-[160px]">
+                            <!-- Typed text goes here -->
+                        </div>
+
+                        <p id="signature-area" class="font-hand text-white text-3xl mb-8 transform -rotate-2 inline-block drop-shadow-md border-b-2 border-white/50 pb-1 opacity-0 transition-opacity duration-1000">
+                            ${data.signature}
+                        </p>
+                        <br>
+                        <button id="final-btn" onclick="nextSlide()" class="bg-white text-pink-600 border-2 border-white hover:bg-pink-50 font-bold py-3 px-10 rounded-full transition-all shadow-xl hover:shadow-2xl opacity-0 duration-1000">
+                            ${data.btn}
+                        </button>
+                    </div>
+                `;
+
+                await typeLines('final-msg-area', data.messageLines);
+                document.getElementById('signature-area').classList.remove('opacity-0');
+                document.getElementById('final-btn').classList.remove('opacity-0');
+            }
+        }
+
+        function nextSlide() {
+            if (currentSlide < slides.length - 1) {
+                currentSlide++;
+                renderProgress();
+                renderSlide(currentSlide);
+            } else {
+                currentSlide = 0;
+                stopFireworks();
+                renderProgress();
+                renderSlide(0);
+            }
+        }
+
+        // --- Prank Logic ---
+        function setupPrankButton() {
+            // Slight delay to ensure element exists
+            setTimeout(() => {
+                const noBtn = document.getElementById('no-btn');
+                if(!noBtn) return;
+
+                const run = (e) => {
+                    // Only prevent default on touch to stop scrolling, but allow clicks if user is super fast
+                    if(e.type === 'touchstart') e.preventDefault();
+                    
+                    const parent = noBtn.parentElement;
+                    const maxX = 100; // Limit movement slightly
+                    const maxY = 100; 
+
+                    const randomX = (Math.random() - 0.5) * 200;
+                    const randomY = (Math.random() - 0.5) * 200;
+
+                    noBtn.style.transform = `translate(${randomX}px, ${randomY}px)`;
+                    
+                    const texts = ["Nope!", "Missed!", "Try Yes!", "Too slow!", "Wrong btn!"];
+                    noBtn.innerText = texts[Math.floor(Math.random() * texts.length)];
+                    noBtn.style.backgroundColor = "rgba(255,255,255,0.9)";
+                    noBtn.style.color = "#ec4899";
+                };
+
+                noBtn.addEventListener('mouseover', run);
+                noBtn.addEventListener('touchstart', run);
+                noBtn.addEventListener('click', () => alert("Okay, you caught the button! But the answer is still YES 😉"));
+            }, 100);
+        }
+
+        // --- Fireworks Logic ---
+        let particles = [];
+        let animationId;
+
+        function startFireworks() {
+            canvas.style.display = 'block';
+            loop();
+        }
+
+        function stopFireworks() {
+            canvas.style.display = 'none';
+            cancelAnimationFrame(animationId);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles = [];
+        }
+
+        function createParticle(x, y) {
+            const count = 30;
+            const hue = Math.random() * 360;
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x, y: y,
+                    color: `hsl(${hue}, 100%, 70%)`,
+                    radius: Math.random() * 3 + 1,
+                    velocity: {
+                        x: (Math.random() - 0.5) * 10,
+                        y: (Math.random() - 0.5) * 10
+                    },
+                    life: 80,
+                    alpha: 1
+                });
+            }
+        }
+
+        function loop() {
+            animationId = requestAnimationFrame(loop);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)'; 
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if (Math.random() < 0.08) {
+                createParticle(
+                    Math.random() * canvas.width, 
+                    Math.random() * canvas.height * 0.6
+                );
+            }
+
+            particles.forEach((p, i) => {
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                } else {
+                    p.velocity.y += 0.08; // gravity
+                    p.x += p.velocity.x;
+                    p.y += p.velocity.y;
+                    p.life--;
+                    p.alpha -= 0.015;
+                    
+                    ctx.save();
+                    ctx.globalAlpha = p.alpha;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = p.color;
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = p.color;
+                    ctx.fill();
+                    ctx.restore();
+                }
+            });
+        }
+
+        // Start
+        init();
+    </script>
+</body>
+</html>
